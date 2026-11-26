@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generic Title Decoder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for a resume service: dense, exact, calm
+   IDEA a building directory board: every vague title is a door, the board says which floor (seniority) and which wings (domains) are behind it
+   PICTURE the live decoder: searchable title list beside a decode panel with a seniority ruler and domain rows
+   COLOUR white ground, black ink, concrete planes, safety yellow only for the selected title and its seniority
+   TYPE Hanken Grotesk throughout
+   LAYOUT laptop: list 360px left, decode panel right; phone: list, tap opens the panel full width with a back button */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#f2f2ef);--mute:light-dark(#5a5a56,#a8a8a2);--plane:light-dark(#d8d8d4,#2b2b29);--plane2:light-dark(#f0f0ed,#222220);--line:light-dark(#c7c7c2,#3b3b38);--yel:#ffe600;--onyel:#111111}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.top{background:var(--plane);padding-top:clamp(20px,3vw,36px);padding-bottom:0}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.2vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.lede{margin:0 0 16px;max-width:64ch;color:var(--ink)}
+.sbox{display:flex;gap:8px;align-items:center;background:var(--bg);border:2px solid var(--ink);padding:0 12px;height:52px}
+.sbox input{flex:1;border:0;outline:0;background:transparent;font:18px "Hanken Grotesk",sans-serif;color:var(--ink);height:100%}
+.sbox:focus-within{box-shadow:0 0 0 3px var(--yel)}
+.clr{border:0;background:none;cursor:pointer;width:44px;height:44px;font-size:20px;color:var(--mute)}
+.hint{min-height:0;margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.hint:empty{display:none}
+.tabs{display:flex;gap:0;margin-top:16px;overflow-x:auto}
+.tab{border:0;background:none;padding:12px 16px;min-height:48px;cursor:pointer;font-weight:600;border-bottom:4px solid transparent;white-space:nowrap}
+.tab[aria-selected=true]{border-bottom-color:var(--ink);background:var(--bg)}
+.tab span{color:var(--mute);font-weight:500;margin-left:4px}
+main{padding-top:20px;padding-bottom:40px}
+.view[hidden]{display:none}
+.split{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:28px;align-items:start}
+.fams{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--bg);padding:5px 10px;font-size:14px;cursor:pointer;min-height:34px;border-radius:4px}
+.chip:hover{border-color:var(--ink)}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.top{font-weight:700;border-color:var(--ink)}
+.chip.sig{cursor:default}
+.list{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.row{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:11px 8px;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;min-height:56px}
+.row:hover{background:var(--plane2)}
+.row.sel{background:var(--yel);color:var(--onyel)}
+.row.sel .sub{color:#333}
+.rn{font-weight:600;line-height:1.25}
+.sub{grid-column:1;font-size:13px;color:var(--mute);line-height:1.3}
+.mini{grid-row:1/3;grid-column:2;display:grid;grid-template-columns:repeat(6,9px);gap:2px}
+.mini i{height:16px;background:var(--plane)}
+.mini i.on{background:var(--ink)}
+.row.sel .mini i{background:rgba(0,0,0,.15)}
+.row.sel .mini i.on{background:#111}
+.count{font-size:13px;color:var(--mute);margin:8px 0}
+.empty{padding:20px 8px;color:var(--mute)}
+.panel{border-left:2px solid var(--ink);padding-left:28px}
+@media(min-width:900px){.panel{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-bottom:20px}}
+.back{display:none;border:2px solid var(--ink);background:var(--bg);padding:8px 14px;min-height:44px;cursor:pointer;font-weight:600;margin-bottom:14px}
+h2{font-size:clamp(26px,3vw,34px);line-height:1.08;letter-spacing:-.02em;margin:0 0 4px;font-weight:800}
+.aka{color:var(--mute);font-size:14px;margin:0 0 16px}
+h3{font-size:18px;margin:26px 0 10px;font-weight:700;letter-spacing:-.01em}
+.ruler{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+.rc{background:var(--plane);padding:8px 6px 7px;min-height:58px}
+.rc b{display:block;font-size:13px;line-height:1.2}
+.rc small{display:block;font-size:12px;color:var(--mute);white-space:nowrap}
+.rc.on{background:var(--yel);color:var(--onyel)}
+.rc .sh{display:none}
+.rc.on small{color:#333}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink)}
+td.nw{white-space:nowrap}
+.note{background:var(--plane2);padding:12px 14px;margin-top:14px;font-size:15px}
+.dom{margin-bottom:14px}
+.dh{font-size:13px;font-weight:700;padding:6px 0;border-bottom:2px solid var(--ink);display:flex;justify-content:space-between;gap:8px}
+.dh span{font-weight:500;color:var(--mute)}
+details.sd{border-bottom:1px solid var(--line)}
+details.sd summary{list-style:none;cursor:pointer;padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:start}
+details.sd summary::-webkit-details-marker{display:none}
+.sn{font-size:13px;color:var(--mute)}
+.des{font-weight:600;line-height:1.3}
+.tag{grid-column:2;grid-row:1/3;font-size:12px;font-weight:700;background:var(--ink);color:var(--bg);padding:3px 7px;white-space:nowrap;align-self:center}
+.tag.plain{background:transparent;color:var(--mute);font-weight:500;padding:3px 0}
+.sdb{padding:4px 0 14px;font-size:14px}
+.sdb p{margin:0 0 6px;color:var(--mute)}
+.lad{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
+.lad li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;padding:4px 6px}
+.lad li.on{background:var(--yel);color:var(--onyel)}
+.lad li span:first-child{color:var(--mute)}
+.lad li.on span:first-child{color:#333}
+.link{border:0;background:none;padding:6px 0;text-decoration:underline;cursor:pointer;font-weight:600;min-height:36px}
+.resume{border:2px solid var(--ink);padding:12px 14px;margin-top:8px}
+.resume code{font:600 15px "Hanken Grotesk",sans-serif;display:block;margin:4px 0 10px;overflow-wrap:anywhere}
+.btn{border:2px solid var(--ink);background:var(--ink);color:var(--bg);padding:8px 14px;min-height:44px;font-weight:700;cursor:pointer}
+.dlist .dg{margin-bottom:14px}
+.lvrow{display:grid;grid-template-columns:9em minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.lvrow .lvl b{display:block}
+.lvrow .lvl small{color:var(--mute);font-size:13px}
+.lvrow .fn{font-weight:700;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:20px}
+.ccard{border-top:4px solid var(--ink);padding-top:10px}
+.ccard h3{margin:0 0 8px;font-size:22px}
+.ccard .src{font-size:13px;color:var(--mute);margin-top:8px}
+.ccard td .link{padding:0;min-height:0;text-align:left}
+footer{border-top:2px solid var(--ink);padding-top:16px;padding-bottom:40px;font-size:14px;color:var(--mute)}
+footer a{color:var(--ink)}
+summary:focus-visible,button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media(max-width:899px){
+.split{grid-template-columns:minmax(0,1fr)}
+.panel{border-left:0;padding-left:0}
+.split.open>.lcol{display:none}
+.split:not(.open)>.panel{display:none}
+.back{display:inline-block}
+.lvrow{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:480px){.rc{padding:7px 4px}.rc .lg{display:none}.rc .sh{display:block}.rc small{font-size:11px}.rc b{font-size:12px}.tab{padding:12px 12px}}
+@media(prefers-reduced-motion:no-preference){.row,.chip{transition:background .12s}}
+</style>
+</head>
+<body>
+<header class="band top">
+<div class="wrap">
+<h1>Generic title decoder</h1>
+<p class="lede">A vague designation tells you seniority, not domain. Tap one to see which companies use it, how senior it is, and every cloud, data, security, testing or other role it can hide.</p>
+<label class="sbox" for="q"><span aria-hidden="true" style="font-size:20px">&#9906;</span><input id="q" type="search" autocomplete="off" placeholder="Search title, company or skill"><button class="clr" id="clr" type="button" aria-label="Clear search">&#10005;</button></label>
+<div class="hint" id="hint" aria-live="polite"></div>
+<div class="tabs" role="tablist">
+<button class="tab" role="tab" id="tb-titles" data-v="titles" aria-selected="true">Titles<span id="n-t"></span></button>
+<button class="tab" role="tab" id="tb-domains" data-v="domains" aria-selected="false">Domains<span id="n-d"></span></button>
+<button class="tab" role="tab" id="tb-companies" data-v="companies" aria-selected="false">Companies<span id="n-c"></span></button>
+</div>
+</div>
+</header>
+<main class="band">
+<div class="wrap">
+<section class="view" id="v-titles">
+<div class="split" id="sp-t">
+<div class="lcol">
+<div class="fams" id="fams"></div>
+<div class="count" id="cnt-t"></div>
+<ul class="list" id="tlist"></ul>
+</div>
+<article class="panel" id="tdet" aria-live="polite"></article>
+</div>
+</section>
+<section class="view" id="v-domains" hidden>
+<div class="split" id="sp-d">
+<div class="lcol"><div class="count" id="cnt-d"></div><div class="dlist" id="dlist"></div></div>
+<article class="panel" id="ddet"></article>
+</div>
+</section>
+<section class="view" id="v-companies" hidden>
+<div class="count" id="cnt-c"></div>
+<div class="cgrid" id="clist"></div>
+</section>
+</div>
+</main>
+<footer class="band">
+<div class="wrap">
+<p>Company grades and experience ranges come from public career-level guides and employee reports as of November 2026; firms rename titles and bands often, so confirm against an offer letter or payslip. Which domains a title can sit in, and the "Most often" tags, are an editorial judgment from typical staffing patterns, not survey data.</p>
+<details><summary style="cursor:pointer;color:var(--ink);font-weight:600;padding:8px 0">Where the company ladders come from</summary>
+<ul>
+<li>TCS: <a href="https://www.designgurus.io/blog/tcs-job-levels">Design Gurus, TCS job levels</a>; <a href="https://www.glassdoor.com/Reviews/Employee-Review-Tata-Consultancy-Services-RVW6597472.htm">Glassdoor employee review (years per title)</a></li>
+<li>Infosys: <a href="https://www.designgurus.io/blog/infosys-job-levels">Design Gurus, Infosys job levels</a>; <a href="https://iq.opengenus.org/job-levels-at-infosys">OpenGenus, Infosys job levels</a></li>
+<li>Cognizant: <a href="https://www.designgurus.io/blog/cognizant-job-levels">Design Gurus, Cognizant job levels</a></li>
+<li>Accenture: <a href="https://www.designgurus.io/blog/accenture-job-levels">Design Gurus, Accenture career levels</a>; <a href="https://jobrise.io/hi/blog/accenture-salary-package-2026-india/">Jobrise, Accenture levels 2026</a></li>
+<li>Capgemini: <a href="https://www.designgurus.io/blog/capgemini-job-levels">Design Gurus, Capgemini job levels</a></li>
+<li>Wipro: <a href="https://www.designgurus.io/blog/wipro-job-levels">Design Gurus, Wipro bands</a></li>
+<li>HCLTech: <a href="https://www.designgurus.io/blog/hcltech-job-levels">Design Gurus, HCLTech bands</a></li>
+<li>Tech Mahindra: <a href="https://www.levels.fyi/companies/tech-mahindra/salaries/software-engineer/levels/u3/locations/greater-bengaluru">levels.fyi, Tech Mahindra levels</a>; <a href="https://iq.opengenus.org/tech-mahindra-technical-hierarchy">OpenGenus, Tech Mahindra hierarchy</a></li>
+<li>LTIMindtree: <a href="https://www.fishbowlapp.com/post/hello-fishes-does-anyone-know-the-designations-of-ltimindtree-according-to-years-of-experience-for-example-p1-1-2-years-vrzr-5">Fishbowl employee thread (P-bands)</a></li>
+</ul></details>
+</div>
+</footer>
+<script>
+{
+const LS=["Trainee","Entry","Mid","Senior","Lead","Mgr / arch"];
+const L=[["Trainee","0–1 yr"],["Entry","0–3 yrs"],["Mid","3–6 yrs"],["Senior","5–9 yrs"],["Lead","8–13 yrs"],["Manager / architect","12+ yrs"]];
+const D=[["cloud","Cloud & infrastructure"],["data","Data & AI"],["sec","Cybersecurity"],["dev","Software development"],["qa","Quality engineering (testing)"],["erp","ERP & enterprise apps"],["sup","IT support & service management"],["biz","Business analysis & delivery"],["ops","Business process operations"]];
+const S=[
+["cloudeng","cloud","Cloud engineering",["Cloud Engineer Trainee","Associate Cloud Engineer / Cloud Support Associate","Cloud Engineer","Senior Cloud Engineer","Lead Cloud Engineer / Cloud Architect","Principal Cloud Architect / Cloud Practice Manager"],["AWS","Azure","GCP","EC2","VPC","Terraform","CloudFormation","landing zone","cloud migration"]],
+["devops","cloud","DevOps & platform",["DevOps Trainee","Associate DevOps Engineer / Build & Release Engineer","DevOps Engineer","Senior DevOps Engineer / Platform Engineer","Lead DevOps Engineer / Platform Lead","DevOps Architect / DevOps Manager"],["Jenkins","GitHub Actions","GitLab CI","Azure DevOps","Docker","Kubernetes","Helm","Argo CD","CI/CD","Terraform","Ansible"]],
+["sre","cloud","SRE & cloud operations",["NOC / Cloud Ops Trainee","Cloud Operations Engineer (L1)","Site Reliability Engineer / Cloud Ops Engineer (L2)","Senior SRE","Lead SRE","SRE Manager"],["Prometheus","Grafana","Datadog","Dynatrace","New Relic","on-call","SLO","monitoring","PagerDuty"]],
+["cloudsec","cloud","Cloud security",["Cloud Security Trainee","Cloud Security Analyst","Cloud Security Engineer","Senior Cloud Security Engineer","Lead Cloud Security Engineer","Cloud Security Architect / Manager"],["CSPM","Wiz","Prisma Cloud","Security Hub","GuardDuty","Defender for Cloud","SCP","CIS benchmark","IAM policies"]],
+["sysadmin","cloud","Systems administration",["System Admin Trainee","System Administrator (L1)","System Administrator (L2)","Senior System Administrator","Infrastructure Lead","Infrastructure Architect / Manager"],["Linux","RHEL","Windows Server","VMware","Active Directory","patching","backup","shell scripting"]],
+["network","cloud","Networking",["Network Trainee","NOC Engineer (L1)","Network Engineer","Senior Network Engineer","Network Lead","Network Architect"],["CCNA","CCNP","routing","switching","BGP","firewall","Palo Alto","Fortinet","SD-WAN"]],
+["dataeng","data","Data engineering",["Data Engineer Trainee","Associate Data Engineer / ETL Developer","Data Engineer","Senior Data Engineer","Lead Data Engineer","Data Architect / Data Engineering Manager"],["PySpark","Databricks","Azure Data Factory","Snowflake","Airflow","Informatica","ETL","Kafka","dbt","Hadoop"]],
+["analytics","data","Data analytics & BI",["Analyst Trainee","Junior Data Analyst / MIS Analyst","Data Analyst / BI Developer","Senior Data Analyst / BI Engineer","Analytics Lead","Analytics Manager"],["Power BI","Tableau","SQL","Advanced Excel","DAX","Looker","dashboards","MIS reports"]],
+["ds","data","Data science & ML",["Data Science Trainee","Associate Data Scientist","Data Scientist / ML Engineer","Senior Data Scientist","Lead Data Scientist","Principal Data Scientist / Head of Data Science"],["scikit-learn","TensorFlow","PyTorch","XGBoost","machine learning","model training","MLOps","statistics"]],
+["genai","data","GenAI & AI engineering",["AI Trainee","Associate AI Engineer","GenAI Engineer / AI Engineer","Senior GenAI Engineer","AI Lead","AI Architect"],["LLM","RAG","LangChain","OpenAI","Bedrock","vector database","prompt engineering","AI agents"]],
+["dba","data","Database administration",["DBA Trainee","Junior DBA","Database Administrator","Senior DBA","Lead DBA","Database Architect"],["Oracle DBA","SQL Server","PostgreSQL","MySQL","RMAN","replication","performance tuning","backup and recovery"]],
+["soc","sec","SOC & incident response",["SOC Trainee","SOC Analyst (L1)","SOC Analyst (L2) / Incident Responder","Senior SOC Analyst (L3) / Threat Hunter","SOC Lead","SOC Manager"],["SIEM","Splunk","Sentinel","QRadar","CrowdStrike","EDR","MITRE ATT&CK","triage","SOAR"]],
+["vapt","sec","VAPT & offensive security",["Security Trainee","Junior Penetration Tester","Penetration Tester / VAPT Analyst","Senior Penetration Tester","Red Team Lead","Offensive Security Manager"],["Burp Suite","Nessus","Metasploit","OWASP","VAPT","OSCP","CEH","pentest"]],
+["iam","sec","Identity & access (IAM / PAM)",["IAM Trainee","IAM Analyst","IAM Engineer","Senior IAM Engineer","IAM Lead","IAM Architect"],["SailPoint","Okta","CyberArk","Entra ID","Azure AD","SSO","SAML","PAM","access reviews"]],
+["grc","sec","Governance, risk & compliance",["GRC Trainee","GRC Analyst","GRC Consultant / IT Auditor","Senior GRC Consultant","GRC Lead","GRC Manager"],["ISO 27001","SOC 2","NIST","risk assessment","IT audit","policies","third-party risk","DPDP","GDPR"]],
+["backend","dev","Backend development",["Trainee Developer","Associate Software Engineer (Java / .NET / Python)","Software Engineer / Backend Developer","Senior Backend Developer","Tech Lead","Engineering Manager / Solution Architect"],["Java","Spring Boot",".NET","C#","Python","Node.js","microservices","REST API","Go"]],
+["frontend","dev","Frontend & full stack",["Trainee Developer","Associate Frontend Developer","Frontend / Full Stack Developer","Senior Full Stack Developer","Frontend Lead","Engineering Manager / UI Architect"],["React","Angular","TypeScript","JavaScript","Next.js","HTML","CSS","Vue"]],
+["mobile","dev","Mobile apps",["Mobile Trainee","Associate Android / iOS Developer","Android / iOS Developer","Senior Mobile Developer","Mobile Lead","Mobile Architect"],["Kotlin","Swift","Flutter","React Native","Jetpack Compose","Android","iOS"]],
+["mainframe","dev","Mainframe & legacy",["Mainframe Trainee","Associate Mainframe Developer","Mainframe Developer","Senior Mainframe Developer","Mainframe Lead","Mainframe Architect"],["COBOL","JCL","DB2","CICS","z/OS","VSAM","AS/400"]],
+["embedded","dev","Embedded & automotive",["Trainee Engineer","Associate Embedded Engineer","Embedded Software Engineer","Senior Embedded Engineer","Embedded Lead","Embedded Architect"],["Embedded C","C++","RTOS","AUTOSAR","CAN","firmware","Android Automotive","microcontroller"]],
+["manualqa","qa","Manual & functional testing",["QA Trainee","Test Engineer","Senior Test Engineer / Test Analyst","Senior Test Analyst","Test Lead","Test Manager"],["test cases","regression","UAT","SIT","defect tracking","Zephyr","manual testing","functional testing"]],
+["autoqa","qa","Test automation (SDET)",["Automation Trainee","Automation Test Engineer","SDET / Senior Automation Engineer","Senior SDET","Automation Lead","QA Architect / QA Manager"],["Selenium","Playwright","Cypress","Rest Assured","TestNG","Cucumber","Appium","Postman"]],
+["perfqa","qa","Performance testing",["Performance Test Trainee","Performance Test Engineer","Performance Engineer","Senior Performance Engineer","Performance Test Lead","Performance Architect"],["JMeter","LoadRunner","NeoLoad","Gatling","load testing"]],
+["sap","erp","SAP",["SAP Trainee","Associate SAP Consultant","SAP Consultant (FICO / MM / SD / ABAP / Basis)","Senior SAP Consultant","SAP Lead / Solution Architect","SAP Practice Manager"],["SAP FICO","SAP MM","SAP SD","ABAP","S/4HANA","SAP Basis","Fiori"]],
+["salesforce","erp","Salesforce & CRM",["Salesforce Trainee","Associate Salesforce Developer / Admin","Salesforce Developer / Administrator","Senior Salesforce Developer","Salesforce Technical Lead","Salesforce Architect"],["Salesforce","Apex","LWC","Lightning","Sales Cloud","Service Cloud","Dynamics CRM"]],
+["servicenow","erp","ServiceNow",["ServiceNow Trainee","Associate ServiceNow Developer","ServiceNow Developer / Administrator","Senior ServiceNow Developer","ServiceNow Lead","ServiceNow Architect"],["ServiceNow","Glide","Flow Designer","CMDB","ITSM module","HRSD"]],
+["oracleapps","erp","Oracle, Workday & Dynamics",["Functional Trainee","Associate Oracle / Workday / D365 Consultant","Oracle Apps / Workday / D365 Consultant","Senior Functional Consultant","Functional Lead","Solution Architect"],["Oracle EBS","Oracle Fusion","Workday","Dynamics 365","PeopleSoft","OIC"]],
+["servicedesk","sup","Service desk & end-user support",["Service Desk Trainee","Service Desk Analyst (L1)","Desktop Support Engineer (L2)","Senior Support Engineer","Service Desk Team Lead","Service Delivery Manager"],["ticketing","Office 365","Intune","SCCM","desktop support","VPN","laptop","printer"]],
+["appsupport","sup","Application & production support",["Support Trainee","Application Support Analyst (L1)","Application Support Engineer (L2)","Senior Application Support Engineer (L3)","Application Support Lead","Application Support Manager"],["incident management","SLA","log analysis","batch jobs","Control-M","Autosys","L2 support","L3 support","production support"]],
+["itsm","sup","ITSM & ITIL process",["ITSM Trainee","Incident / Change Analyst","ITSM Process Consultant","Problem / Change Manager","ITSM Lead","Service Delivery Manager"],["ITIL","change management","problem management","major incident","CAB","SLA reporting"]],
+["ba","biz","Business analysis",["BA Trainee","Associate Business Analyst","Business Analyst","Senior Business Analyst","Lead Business Analyst / Product Owner","Product Manager"],["requirements","BRD","FRD","user stories","process mapping","stakeholder management","JIRA"]],
+["pm","biz","Project & delivery management",["PMO Trainee","Project Coordinator / PMO Analyst","Scrum Master / Project Analyst","Project Manager","Program Manager","Delivery Manager"],["Agile","Scrum","sprint planning","PMP","MS Project","RAID log","budgeting"]],
+["bpo","ops","Process operations (BPO / KPO)",["Process Trainee","Process Associate / Executive","Senior Process Associate","Process Specialist / SME","Team Lead – Operations","Operations Manager"],["back office","voice process","non-voice","accounts payable","KYC","claims processing","quality audit","transactions"]]
+].map(([id,d,n,lad,sig])=>({id,d,n,lad,sig}));
+const SM=Object.fromEntries(S.map(s=>[s.id,s]));
+const ALL=S.map(s=>s.id);
+const G={
+ALL,
+TECH:ALL.filter(x=>x!=="bpo"),
+ENG:["cloudeng","devops","sre","cloudsec","sysadmin","network","dataeng","analytics","ds","genai","dba","soc","vapt","iam","backend","frontend","mobile","mainframe","embedded","manualqa","autoqa","perfqa","sap","salesforce","servicenow","oracleapps","servicedesk","appsupport"],
+INFRA:["cloudeng","devops","sre","cloudsec","sysadmin","network","dba","soc","iam","servicedesk","appsupport","itsm"],
+OPS:["bpo","servicedesk","appsupport","manualqa","analytics","itsm"]
+};
+const F=[["trainee","Trainee"],["assoc","Associate"],["eng","Engineer"],["analyst","Analyst"],["consult","Consultant"],["spec","Specialist"],["lead","Lead & manager"],["ops","Ops & support"]];
+const PC="Product companies & GCCs";
+const T=[
+["ase-trainee","Assistant System Engineer Trainee",["ASE Trainee","ASET"],"trainee",[["TCS","C1Y (Y grade)",0,0,"0–1 yr"]],"ENG",["appsupport","manualqa","backend","mainframe"],"TCS's main campus entry title. It is promoted to Assistant System Engineer after about a year. TCS staffs trainees into development, testing, support, cloud and data projects alike, so the title tells you nothing about the work."],
+["se-trainee","Systems Engineer Trainee",["SE Trainee"],"trainee",[["Infosys","Pre-JL3B",0,0,"0–1 yr"]],"ENG",["backend","manualqa","appsupport","sap"],"Infosys entry title during the Mysuru training period, before Systems Engineer (JL3B)."],
+["pat","Programmer Analyst Trainee",["PAT","GenC"],"trainee",[["Cognizant","PAT",0,0,"0–1 yr"]],"ENG",["backend","manualqa","appsupport","dataeng"],"Cognizant's entry title. The GenC hiring route decides pay, not domain; the project allocation decides the domain."],
+["get","Graduate Engineer Trainee",["GET"],"trainee",[["HCLTech","E1.1",0,0,"0–1 yr"],["Manufacturing, auto & engineering firms","–",0,0,"0–1 yr"]],"ENG",["backend","embedded","appsupport","sysadmin"],"Used by HCLTech and by many non-IT companies for engineering graduates in IT, plant or embedded roles."],
+["pe-trainee","Project Engineer Trainee",["Project Engineer in Training","PET"],"trainee",[["Wipro","A3 / TRB",0,0,"0–1 yr"]],"ENG",["backend","manualqa","appsupport"],"Wipro's entry title before Project Engineer (B1)."],
+["trainee-eng","Trainee Engineer",["Engineer Trainee","Trainee Software Engineer"],"trainee",[["Mid-size services firms","–",0,0,"0–1 yr"]],"ENG",["backend","manualqa","servicedesk","sysadmin"],"Common at mid-size firms; ask nothing, read the skills section."],
+["tech-trainee","Technical Trainee",["Associate Trainee","Apprentice","Intern"],"trainee",[["Many firms","–",0,0,"0–1 yr"]],"TECH",["servicedesk","manualqa","backend","analytics"],"Short-term or apprenticeship titles. Count them as experience only if the person did real project work."],
+["new-associate","New Associate",["Assistant (CL13)"],"ops",[["Accenture","CL13",0,0,"0–1 yr"]],"OPS",["bpo","servicedesk"],"Accenture's operations-side entry level, below CL12."],
+["ase","Assistant System Engineer",["ASE"],"assoc",[["TCS","C1",1,1,"1–2 yrs"]],"ENG",["appsupport","manualqa","backend","cloudeng"],"Same work as the trainee year, no longer marked as trainee. TCS moves it to Systems Engineer after about two years."],
+["asse","Associate System Engineer",["Associate Systems Engineer"],"assoc",[["TCS (some hiring routes)","C1",1,1,"0–3 yrs"],["IBM and others","–",1,1,"0–3 yrs"]],"ENG",["appsupport","sysadmin","backend","manualqa"],"Entry title at TCS for some routes and used at IBM and other firms."],
+["asweng","Associate Software Engineer",["ASE (Accenture)"],"assoc",[["Accenture","CL12",0,1,"0–1 yr"],["Tech Mahindra","U1",0,1,"0–1 yr"],["Many product and mid-size firms","–",1,1,"0–2 yrs"]],"ENG",["backend","frontend","manualqa","appsupport"],"Despite the word software, it is regularly given to DevOps, testing, data and support hires."],
+["ad-assoc","Application Development Associate",["ADA"],"assoc",[["Accenture","CL12",0,1,"0–1 yr"]],"ENG",["backend","sap","salesforce","appsupport"],"Accenture's role name at CL12. Application development at Accenture covers SAP, Salesforce, ServiceNow and support work, not just coding."],
+["tpa","Transaction Processing Associate",["TPA"],"ops",[["Accenture","CL12",1,1,"0–4 yrs"]],"OPS",["bpo","analytics"],"Operations (BPO) role, not engineering."],
+["associate","Associate",["Associate – Projects","Software Associate"],"assoc",[["Cognizant","Code 65",2,3,"3–7 yrs"],["Capgemini","A3",0,0,"0–1 yr"],["PwC AC and other Big 4 delivery centres","–",1,2,"0–3 yrs"]],"TECH",["backend","dataeng","appsupport","manualqa"],"The same word means very different seniority: a fresher at Capgemini, a mid-level engineer at Cognizant."],
+["sr-associate","Senior Associate",["Senior Associate – Projects","Sr. Associate"],"assoc",[["Cognizant","Code 60",3,4,"6–11 yrs"],["PwC AC and other Big 4 delivery centres","–",2,3,"3–6 yrs"]],"TECH",["backend","dataeng","cloudeng","grc"],"At Cognizant this is the lead band, usually running a module or a small team."],
+["assoc-eng","Associate Engineer",["Associate Software Engineer II"],"assoc",[[PC,"–",1,1,"0–2 yrs"],["Mid-size services firms","–",1,1,"0–3 yrs"]],"ENG",["backend","devops","manualqa","dataeng"],"Product companies and GCCs use it for their first full-time level."],
+["sr-assoc-eng","Senior Associate Engineer",[],"assoc",[[PC,"–",1,2,"2–4 yrs"]],"ENG",["backend","devops","dataeng","autoqa"],""],
+["assoc-consultant","Associate Consultant",["AC"],"consult",[["TCS","C3B",4,4,"11–15 yrs"],["Capgemini","B1",2,2,"2–5 yrs"],["Infosys (consulting track)","–",2,3,"4–8 yrs"],["KPMG and other consulting firms","–",1,2,"1–4 yrs"]],"TECH",["sap","cloudeng","dataeng","grc"],"The clearest trap in this list. At TCS it is a senior lead grade; at Capgemini it is a mid-level engineer. Always check the company."],
+["sr-assoc-consultant","Senior Associate Consultant",["SAC"],"consult",[["Infosys (consulting track)","–",3,4,"6–10 yrs"]],"TECH",["sap","dataeng","cloudeng","ba"],"Common Infosys title, especially on SAP, data and cloud consulting projects."],
+["asst-consultant","Assistant Consultant",["AST","ASC"],"consult",[["TCS","C3A",3,4,"7–11 yrs"]],"TECH",["cloudeng","backend","dataeng","sap"],"TCS grade C3A, junior to Associate Consultant (C3B). Usually a technical lead or architect-in-training."],
+["ats","Associate Technical Specialist",["Associate Tech Specialist"],"spec",[["Tech Mahindra and others (employee-reported)","–",2,3,"4–8 yrs"]],"TECH",["backend","cloudeng","network","manualqa"],""],
+["assoc-analyst","Associate Analyst",[],"analyst",[["GCCs, KPOs and consulting firms","–",1,1,"0–2 yrs"]],"TECH",["analytics","soc","manualqa","ba"],""],
+["assoc-prof","Associate Professional",["Professional","Senior Professional"],"assoc",[["DXC Technology and others (employee-reported)","–",1,3,"0–8 yrs"]],"TECH",["appsupport","sysadmin","backend","servicedesk"],"The prefix carries the seniority: Associate Professional, then Professional, then Senior Professional."],
+["se","Systems Engineer",["System Engineer","SE"],"eng",[["TCS","C1",1,2,"2–4 yrs"],["Infosys","JL3B",1,2,"0–5 yrs"]],"ENG",["backend","appsupport","manualqa","sysadmin","cloudeng"],"Sounds like infrastructure, but at TCS and Infosys it is just the first full grade for every kind of work."],
+["sse","Senior Systems Engineer",["SSE (Infosys)"],"eng",[["Infosys","JL3A",2,2,"3–7 yrs"]],"ENG",["backend","appsupport","dataeng","cloudeng"],""],
+["proj-eng","Project Engineer",["Associate Project Engineer"],"eng",[["Wipro","B1",1,2,"0–4 yrs"]],"ENG",["backend","appsupport","manualqa","cloudeng"],"Wipro's first full band. Employees report being placed in analyst, testing or support roles under this same title."],
+["sr-proj-eng","Senior Project Engineer",[],"eng",[["Wipro","B2",2,3,"3–7 yrs"]],"ENG",["backend","appsupport","dataeng","cloudeng"],""],
+["sw-eng","Software Engineer",["SWE"],"eng",[["Wipro","B1",1,2,"1–4 yrs"],["HCLTech","E1.1",1,1,"0–2 yrs"],["Tech Mahindra","U2",1,2,"2–4 yrs"],["LTIMindtree","P1",1,2,"1–4 yrs"],[PC,"–",1,2,"0–4 yrs"]],"ENG",["backend","devops","manualqa","dataeng"],"The most stretched title in Indian IT. DevOps, QA, data and support people very often carry it."],
+["sr-sw-eng","Senior Software Engineer",["SSE"],"eng",[["Accenture","CL10",2,3,"3–6 yrs"],["Wipro","B2",2,3,"3–7 yrs"],["Tech Mahindra","U3",2,3,"4–7 yrs"],["LTIMindtree","P2",2,3,"4–7 yrs"],[PC,"–",2,3,"3–7 yrs"]],"ENG",["backend","devops","dataeng","autoqa"],""],
+["engineer","Engineer I / II / III",["Engineer","Software Engineer I","Software Engineer II","Software Engineer III"],"eng",[[PC,"–",1,3,"0–8 yrs"]],"ENG",["backend","devops","dataeng","sre"],"The Roman numeral is the seniority; the team name in their profile is the domain."],
+["sr-eng","Senior Engineer",[],"eng",[[PC,"–",2,3,"4–8 yrs"],["Mid-size services firms","–",2,3,"3–7 yrs"]],"ENG",["backend","devops","dataeng","embedded"],""],
+["lead-eng","Lead Engineer",["Lead Software Engineer","Senior Lead Engineer"],"lead",[["HCLTech and others (employee-reported)","–",3,4,"6–11 yrs"],[PC,"–",3,4,"7–12 yrs"]],"ENG",["backend","devops","dataeng","cloudeng"],""],
+["mts","Member of Technical Staff",["MTS","Associate MTS","Senior MTS","Lead MTS","Principal MTS"],"eng",[["Salesforce, Oracle, VMware, Zoho, Nutanix and similar","–",1,5,"0–15+ yrs"]],"ENG",["backend","devops","sre","autoqa"],"The prefix carries the seniority: Associate MTS, MTS, Senior MTS, Lead MTS, Principal MTS."],
+["staff-eng","Staff Engineer / Principal Engineer",["Staff Engineer","Principal Engineer","Senior Staff Engineer"],"lead",[[PC,"–",4,5,"10+ yrs"]],"ENG",["backend","devops","sre","dataeng"],"Individual-contributor equivalents of manager and director levels."],
+["it-eng","IT Engineer / IT Executive",["IT Executive","Technical Engineer","EDP Engineer"],"ops",[["Non-IT companies' IT departments","–",1,2,"0–5 yrs"]],[...G.INFRA,"sap"],["servicedesk","sysadmin","network","sap"],"Usually one person covering desktops, servers, network and sometimes the ERP at a manufacturing or services company."],
+["infra-eng","Infrastructure Engineer",["Infra Engineer","Infrastructure Analyst"],"eng",[["Banks, GCCs and services firms","–",1,3,"1–8 yrs"]],"INFRA",["sysadmin","cloudeng","network","devops"],"Can mean Linux and VMware, cloud, network or DevOps work. The skills section decides."],
+["ops-eng","Operations Engineer",["Technology Operations Engineer","Ops Engineer"],"ops",[["GCCs, product firms and banks","–",1,2,"0–5 yrs"]],"INFRA",["sre","sysadmin","appsupport","network"],""],
+["prod-support","Production Support Engineer",["Production Support Analyst","Prod Support"],"ops",[["Banks, GCCs and services firms","–",1,3,"1–8 yrs"]],["appsupport","sre","dba","dataeng","sap","mainframe","servicenow"],["appsupport","sre","dataeng"],"Mostly application support (L2/L3); sometimes ETL or SAP support."],
+["platform-eng","Platform Engineer",[],"eng",[[PC,"–",2,3,"3–8 yrs"],["Banks (middleware and Unix platforms)","–",2,3,"3–8 yrs"]],["devops","sre","cloudeng","dataeng","sysadmin"],["devops","sre","cloudeng"],"Usually DevOps or Kubernetes platform work; in banks it can mean middleware or Unix, and in data teams the data platform."],
+["delivery-eng","Service Delivery Engineer",["Delivery Engineer"],"ops",[["Managed-services firms","–",1,2,"1–5 yrs"]],G.INFRA,["servicedesk","sysadmin","appsupport","network"],""],
+["impl-eng","Implementation Engineer",["Deployment Engineer","Implementation Consultant"],"ops",[["SaaS and product firms","–",1,3,"0–7 yrs"]],["appsupport","servicedesk","devops","sap","salesforce","servicenow","oracleapps","ba"],["appsupport","ba","salesforce"],"Onboards customers onto a product: configuration, data migration, training."],
+["integ-eng","Integration Engineer",["Integration Developer"],"eng",[["Product firms and services firms","–",2,3,"3–8 yrs"]],["backend","devops","dataeng","sap","salesforce","servicenow","oracleapps"],["backend","sap","dataeng"],"APIs and middleware: MuleSoft, Boomi, SAP PI/PO, Kafka."],
+["tse","Technical Support Engineer",["Support Engineer","Customer Support Engineer"],"ops",[["Product firms and managed services","–",1,2,"0–5 yrs"]],["servicedesk","appsupport","network","sysadmin","cloudeng","sre"],["servicedesk","appsupport","cloudeng"],"At cloud companies this is often cloud support; at product firms, application support."],
+["sol-eng","Solutions Engineer",["Solution Engineer","Sales Engineer","Pre-sales Engineer"],"eng",[[PC,"–",2,4,"3–10 yrs"]],["cloudeng","devops","backend","dataeng","genai","ba","cloudsec"],["cloudeng","ba","dataeng"],"Often pre-sales: demos, proofs of concept and solution design for customers."],
+["prod-eng","Product Engineer",[],"eng",[[PC,"–",1,3,"0–8 yrs"]],["backend","frontend","mobile","embedded","autoqa"],["backend","frontend","embedded"],""],
+["app-dev","Application Developer",["Associate Developer","Senior Application Developer"],"eng",[["IBM and others","–",1,3,"0–8 yrs"]],["backend","frontend","cloudeng","devops","dataeng","sap","salesforce"],["backend","cloudeng","sap"],"IBM job titles often add the practice after a colon or dash, for example cloud or SAP. Read that part first."],
+["analyst","Analyst",[],"analyst",[["Accenture","CL11",1,2,"1–3 yrs"],["Capgemini","A4",1,1,"0–2 yrs"],["Deloitte and other consulting firms","–",1,1,"0–3 yrs"]],"TECH",["backend","analytics","manualqa","ba"],"At Accenture and Capgemini this is a delivery grade, not a data-analyst job."],
+["sr-analyst","Senior Analyst",[],"analyst",[["Accenture","CL10",2,3,"3–5 yrs"],["Capgemini","A5",1,2,"1–4 yrs"]],"TECH",["backend","analytics","manualqa","dataeng"],""],
+["it-analyst","IT Analyst",["ITA"],"analyst",[["TCS","C2",2,3,"4–7 yrs"]],"TECH",["backend","dataeng","cloudeng","appsupport"],"TCS grade C2. Usually owns a module; nothing to do with being an analyst."],
+["tech-analyst","Technology Analyst",["TA"],"analyst",[["Infosys","JL4",2,3,"4–8 yrs"]],"TECH",["backend","sap","dataeng","cloudeng"],"Infosys JL4, the step before Technology Lead."],
+["prog-analyst","Programmer Analyst",["PA"],"analyst",[["Cognizant","PA",1,2,"1–3 yrs"],["Wipro, TCS, Accenture, Infosys (as a role label)","–",1,2,"1–6 yrs"]],"ENG",["backend","manualqa","dataeng","appsupport"],"Cognizant's first full grade. Also shows up as a project role label at other firms."],
+["sea","Software Engineering Analyst",["Software Engineer Analyst","Software Engineering Associate"],"analyst",[["Accenture","CL11",1,2,"1–3 yrs"]],"ENG",["backend","devops","manualqa","dataeng"],""],
+["ad-analyst","Application Development Analyst",["ADA (CL11)"],"analyst",[["Accenture","CL11",1,2,"1–4 yrs"]],"ENG",["backend","sap","salesforce","servicenow"],""],
+["ad-sr-analyst","Application Development Senior Analyst",["Application Development – Senior Analyst","Software Engineering Senior Analyst"],"analyst",[["Accenture","CL10",2,3,"3–6 yrs"]],"ENG",["backend","sap","dataeng","cloudeng"],""],
+["sys-analyst","Systems Analyst",["System Analyst"],"analyst",[["Banks, insurers and services firms","–",2,3,"3–8 yrs"]],"TECH",["ba","backend","sysadmin","sap"],"Older title; often a mix of business analysis and development."],
+["tech-analyst2","Technical Analyst",[],"analyst",[["Services firms and GCCs","–",2,3,"3–8 yrs"]],"TECH",["appsupport","backend","ba","dataeng"],""],
+["app-analyst","Application Analyst",["Applications Analyst"],"analyst",[["Enterprises and hospitals' IT teams","–",1,2,"1–5 yrs"]],["appsupport","ba","sap","servicenow","salesforce","oracleapps","backend"],["appsupport","ba","oracleapps"],"Usually supports and configures a packaged application."],
+["bta","Business Technology Analyst",["BTA"],"analyst",[["Deloitte consulting and similar firms","–",1,1,"0–2 yrs"]],"TECH",["ba","dataeng","cloudeng","sap"],""],
+["consultant","Consultant",[],"consult",[["TCS","C4",5,5,"15+ yrs"],["Capgemini","B2",2,3,"4–8 yrs"],["Accenture","CL9",3,4,"5–8 yrs"],["Deloitte and other consulting firms","–",2,3,"2–6 yrs"]],"TECH",["sap","cloudeng","dataeng","grc"],"Ranges from a 4-year engineer at Capgemini to a 15-year senior at TCS."],
+["sr-consultant","Senior Consultant",[],"consult",[["Capgemini","C1",3,4,"6–10 yrs"],["Deloitte and other consulting firms","–",3,4,"4–8 yrs"],["Infosys (consulting track)","–",3,4,"7–11 yrs"]],"TECH",["sap","cloudeng","dataeng","cloudsec"],""],
+["principal-consultant","Principal Consultant",[],"consult",[["TCS","C5 / SP1",5,5,"18+ yrs"],["Wipro, Infosys and others","–",4,5,"12+ yrs"]],"TECH",["sap","cloudeng","dataeng","pm"],""],
+["it-consultant","IT Consultant",["Technical Consultant","Solution Consultant","Specialist Consultant"],"consult",[["Services and consulting firms","–",2,4,"3–12 yrs"]],"TECH",["sap","cloudeng","servicenow","salesforce"],""],
+["specialist","Specialist",["Senior Specialist","Specialist – Software Engineering"],"spec",[["Accenture","CL9",3,4,"5–8 yrs"],["LTIMindtree and others","–",2,4,"4–12 yrs"]],"TECH",["backend","cloudeng","dataeng","cloudsec"],"At Accenture CL9, Specialist is the expert path beside Team Lead."],
+["tech-specialist","Technical Specialist",["Technology Specialist","Tech Specialist"],"spec",[["Tech Mahindra and others (employee-reported)","–",3,4,"6–12 yrs"],[PC,"–",3,4,"6–12 yrs"]],"TECH",["cloudeng","backend","network","sysadmin"],""],
+["sme","Subject Matter Expert (SME)",["SME"],"spec",[["Services firms and BPOs","–",3,4,"5–12 yrs"]],"ALL",["bpo","appsupport","sap","grc"],"In operations it means a process expert; in IT, the go-to person for one system."],
+["expert","Expert / Senior Expert",["Expert","Senior Expert"],"spec",[["European product firms and GCCs","–",3,5,"6–15+ yrs"]],"ENG",["backend","sap","embedded","cloudeng"],""],
+["it-prof","IT Professional",["Technology Professional","IT Specialist"],"spec",[["Various","–",1,3,"0–8 yrs"]],"TECH",["sysadmin","servicedesk","backend","network"],"Used on generic offer letters and LinkedIn profiles."],
+["team-lead","Team Lead / Technical Lead",["Tech Lead","Module Lead","TL"],"lead",[["Accenture","CL9",3,4,"5–8 yrs"],["Wipro","B3",3,4,"6–10 yrs"],["Tech Mahindra","U4",3,4,"7–10 yrs"],["LTIMindtree","P3",3,4,"7–11 yrs"],[PC,"–",3,4,"6–12 yrs"]],"ALL",["backend","dataeng","cloudeng","manualqa"],"Says they lead a team, not which team."],
+["tech-lead-infy","Technology Lead",[],"lead",[["Infosys","JL5",3,4,"7–11 yrs"]],"TECH",["backend","sap","dataeng","cloudeng"],"Infosys JL5."],
+["project-lead","Project Lead",["Delivery Lead"],"lead",[["Services firms","–",4,4,"8–12 yrs"]],"TECH",["pm","backend","sap","appsupport"],""],
+["assoc-mgr","Associate Manager",["AM (Accenture)","Associate Principal"],"lead",[["Accenture","CL8",4,4,"7–10 yrs"],["Others","–",4,4,"8–12 yrs"]],"TECH",["pm","cloudeng","dataeng","sap"],"First manager grade at Accenture; can be a technical architect or a people manager."],
+["manager","Manager / Senior Manager",["Manager","Senior Manager"],"lead",[["Cognizant","Code 50",4,5,"10+ yrs"],["Capgemini","C2",4,5,"9+ yrs"],["Accenture","CL7",5,5,"9–13 yrs"],["LTIMindtree","P4 / P5",4,5,"10+ yrs"]],"ALL",["pm","cloudeng","dataeng","sap"],""],
+["architect","Architect / Technology Architect",["Associate Architect","Technology Architect","Solution Architect"],"lead",[["Infosys","JL6",4,5,"10+ yrs"],["Wipro","C1",4,5,"10+ yrs"],["Others","–",4,5,"9+ yrs"]],["cloudeng","devops","cloudsec","dataeng","ds","genai","backend","sap","salesforce","network","iam"],["cloudeng","dataeng","backend","sap"],"Says the level, not the stack. Cloud, data, security and SAP architects all carry it."],
+["executive","Executive / Senior Executive",["Executive – IT","Sr. Executive"],"ops",[["Non-IT companies (manufacturing, pharma, retail)","–",1,2,"0–6 yrs"]],["servicedesk","sysadmin","network","sap","analytics","bpo","appsupport"],["servicedesk","sap","analytics"],"Common in Indian corporates' IT and MIS teams."],
+["asst-mgr","Assistant Manager / Deputy Manager",["AM","DM","Deputy Manager – IT"],"lead",[["Banks, manufacturing, auto and pharma companies","–",2,4,"4–12 yrs"],["Wipro","B3 (employee-reported)",3,4,"6–10 yrs"]],"ALL",["sysadmin","sap","cloudsec","analytics"],"Corporate grade names. In bank and manufacturing IT teams, these often run infrastructure, security or the ERP."],
+["officer","IT Officer",["Officer","Senior Officer","Scale I Officer"],"ops",[["Public and private sector banks","–",1,2,"0–6 yrs"]],["sysadmin","network","servicedesk","appsupport","soc","cloudsec","grc","dba"],["sysadmin","network","soc"],"Bank grades. Specialist IT officers usually handle infrastructure, network or security."],
+["process-assoc","Process Associate / Processing Executive",["Process Executive","Senior Process Associate","Senior Processing Executive"],"ops",[["Cognizant","–",1,2,"0–4 yrs"],["Infosys BPM, TCS BPS, Genpact, Wipro","–",1,2,"0–4 yrs"]],"OPS",["bpo","manualqa","analytics"],"Business process work, usually not engineering. Some move into testing or MIS reporting."],
+["process-spec","Process Specialist",["Process Expert","Process Lead"],"ops",[["BPO and KPO firms","–",2,3,"3–8 yrs"]],"OPS",["bpo","analytics","itsm"],""],
+["ops-exec","Operations Executive",["Senior Operations Executive"],"ops",[["Infosys","JL2B / JL2A",1,2,"0–4 yrs"]],"OPS",["bpo","servicedesk","appsupport"],"Infosys's operations ladder, separate from Systems Engineer."]
+].map(([id,n,a,f,co,dom,top,note])=>{const ds=Array.isArray(dom)?dom:G[dom];const mn=Math.min(...co.map(c=>c[2])),mx=Math.max(...co.map(c=>c[3]));return{id,n,a,f,co,ds,top,note,mn,mx}});
+const TM=Object.fromEntries(T.map(t=>[t.id,t]));
+const C=[
+["TCS",[["C1Y",["ase-trainee"],"0–1 yr"],["C1",["ase","se","asse"],"1–4 yrs"],["C2",["it-analyst"],"4–7 yrs"],["C3A",["asst-consultant"],"7–11 yrs"],["C3B",["assoc-consultant"],"11–15 yrs"],["C4 / C5 / SP1",["consultant","principal-consultant"],"15+ yrs"]],"Grades from Design Gurus; years from employee reports."],
+["Infosys",[["Pre-JL3B",["se-trainee"],"0–1 yr"],["JL2B / JL2A",["ops-exec"],"0–4 yrs (operations ladder)"],["JL3B",["se"],"0–5 yrs"],["JL3A",["sse"],"3–7 yrs"],["JL4",["tech-analyst"],"4–8 yrs"],["JL5",["tech-lead-infy"],"7–11 yrs"],["JL6",["architect"],"10+ yrs"]],"Design Gurus and OpenGenus."],
+["Wipro",[["A3 / TRB",["pe-trainee"],"0–1 yr"],["B1",["proj-eng","sw-eng"],"0–4 yrs"],["B2",["sr-proj-eng","sr-sw-eng"],"3–7 yrs"],["B3",["team-lead","asst-mgr"],"6–10 yrs"],["C1",["architect"],"10+ yrs"]],"Design Gurus; Wipro calls bands a potential alignment, so they vary by posting."],
+["Cognizant",[["PAT",["pat"],"0–1 yr"],["PA",["prog-analyst"],"1–3 yrs"],["Associate (65)",["associate"],"3–7 yrs"],["Senior Associate (60)",["sr-associate"],"6–11 yrs"],["Manager (50)",["manager"],"10+ yrs"]],"Design Gurus."],
+["Accenture",[["CL13",["new-associate"],"0–1 yr (operations)"],["CL12",["asweng","ad-assoc","tpa"],"0–1 yr"],["CL11",["sea","analyst","ad-analyst"],"1–3 yrs"],["CL10",["sr-analyst","sr-sw-eng","ad-sr-analyst"],"3–5 yrs"],["CL9",["team-lead","consultant","specialist"],"5–8 yrs"],["CL8",["assoc-mgr"],"7–10 yrs"],["CL7",["manager"],"9–13 yrs"]],"Design Gurus and Jobrise."],
+["Capgemini",[["A3",["associate"],"0–1 yr"],["A4",["analyst"],"0–2 yrs"],["A5",["sr-analyst"],"1–4 yrs"],["B1",["assoc-consultant"],"2–5 yrs"],["B2",["consultant"],"4–8 yrs"],["C1",["sr-consultant"],"6–10 yrs"],["C2",["manager"],"9+ yrs"]],"Design Gurus."],
+["HCLTech",[["E1.1",["get","sw-eng"],"0–2 yrs"],["Higher bands",["sr-sw-eng","lead-eng","team-lead"],"Band mapping varies (employee-reported)"]],"Design Gurus confirms E1.1; higher-band titles are employee-reported."],
+["Tech Mahindra",[["U1",["asweng"],"0–1 yr"],["U2",["sw-eng"],"2–4 yrs"],["U3",["sr-sw-eng"],"4–7 yrs"],["U4",["team-lead"],"7–10 yrs"]],"levels.fyi and OpenGenus."],
+["LTIMindtree",[["P1",["sw-eng"],"1–4 yrs"],["P2",["sr-sw-eng"],"4–7 yrs"],["P3",["team-lead"],"7–11 yrs"],["P4 / P5",["manager"],"10+ yrs"]],"Employee-reported on Fishbowl."]
+];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=v=>String(v).toLowerCase();
+let view="titles",fam="",selT="ase-trainee",selS="cloudsec",q="";
+const DN=Object.fromEntries(D);
+const coNames=t=>t.co.map(c=>c[0]);
+function tMatch(t){if(!q)return true;const h=norm([t.n,...t.a,...coNames(t),...t.co.map(c=>c[1])].join(" | "));return h.includes(q)}
+function sMatch(s){if(!q)return true;return norm([s.n,DN[s.d],...s.lad,...s.sig].join(" | ")).includes(q)}
+function sigHits(){if(q.length<2)return[];return S.filter(s=>s.sig.some(g=>{const x=norm(g);return x.includes(q)||(q.length>3&&q.includes(x))}))}
+function mini(t){let h="";for(let i=0;i<6;i++)h+=`<i class="${i>=t.mn&&i<=t.mx?"on":""}"></i>`;return`<span class="mini" aria-hidden="true">${h}</span>`}
+function lvTxt(a,b){return a===b?`${L[a][0]} (${L[a][1]})`:`${L[a][0]} to ${L[b][0]}`}
+function renderFams(){$("#fams").innerHTML=`<button class="chip ${fam?"":"on"}" data-f="">All</button>`+F.map(([k,n])=>`<button class="chip ${fam===k?"on":""}" data-f="${k}">${esc(n)}</button>`).join("")}
+function renderTList(){const list=T.filter(t=>(!fam||t.f===fam)&&tMatch(t));$("#cnt-t").textContent=`${list.length} of ${T.length} generic titles`;$("#tlist").innerHTML=list.length?list.map(t=>`<li><button class="row ${t.id===selT?"sel":""}" data-t="${t.id}"><span class="rn">${esc(t.n)}</span>${mini(t)}<span class="sub">${esc([...new Set(coNames(t))].slice(0,3).join(", "))}</span></button></li>`).join(""):`<li class="empty">No generic title matches. Try the Domains tab for designations and skills.</li>`}
+function renderTDet(){const t=TM[selT];if(!t){$("#tdet").innerHTML="";return}
+let rul="";for(let i=0;i<6;i++)rul+=`<div class="rc ${i>=t.mn&&i<=t.mx?"on":""}"><b class="lg">${esc(L[i][0])}</b><b class="sh">${esc(LS[i])}</b><small>${esc(L[i][1])}</small></div>`;
+const rows=t.co.map(c=>`<tr><td>${esc(c[0])}</td><td class="nw">${esc(c[1])}</td><td class="nw">${esc(c[4])}</td><td>${esc(lvTxt(c[2],c[3]))}</td></tr>`).join("");
+const byD=D.map(([did,dn])=>{const subs=t.ds.map(x=>SM[x]).filter(s=>s&&s.d===did);if(!subs.length)return"";subs.sort((a,b)=>(t.top.includes(b.id)-t.top.includes(a.id)));
+return`<div class="dom"><div class="dh">${esc(dn)}<span>${subs.length}</span></div>${subs.map(s=>{const des=[...new Set(s.lad.slice(t.mn,t.mx+1))].join(" → ");const top=t.top.includes(s.id);
+return`<details class="sd"><summary><span class="sn">${esc(s.n)}</span><span class="tag ${top?"":"plain"}">${top?"Most often":"Possible"}</span><span class="des">${esc(des)}</span></summary><div class="sdb"><p>Spot it on a profile: look for</p><div class="chips">${s.sig.map(g=>`<span class="chip sig">${esc(g)}</span>`).join("")}</div><ul class="lad">${s.lad.map((x,i)=>`<li class="${i>=t.mn&&i<=t.mx?"on":""}"><span>${esc(L[i][0])}</span><span>${esc(x)}</span></li>`).join("")}</ul><button class="link" data-gs="${s.id}">See every generic title that hides ${esc(s.n.toLowerCase())}</button></div></details>`}).join("")}</div>`}).join("");
+const ex=SM[t.top[0]]?SM[t.top[0]].lad[Math.min(Math.max(t.mn,1),5)]:"";const exTitle=ex.split(" / ")[0].replace(/ \(.*\)$/,"");const exCo=t.co[0][0].split(" (")[0];
+const line=`${exTitle} | Designation: ${t.n.split(" / ")[0]}, ${exCo}`;
+$("#tdet").innerHTML=`<button class="back" data-back="t">← All titles</button><h2>${esc(t.n)}</h2><p class="aka">${t.a.length?"Also seen as: "+esc(t.a.join(", ")):"&nbsp;"}</p>
+<h3>Seniority</h3><div class="ruler">${rul}</div>
+<h3>Who uses it</h3><div class="tw"><table><thead><tr><th>Company</th><th>Grade</th><th>Typical exp.</th><th>Level</th></tr></thead><tbody>${rows}</tbody></table></div>
+${t.note?`<div class="note">${esc(t.note)}</div>`:""}
+<h3>Where it can sit: ${t.ds.length} tracks in ${new Set(t.ds.map(x=>SM[x].d)).size} domains</h3>
+<p style="margin:0 0 10px;color:var(--mute);font-size:14px">Each row shows the real designation at this seniority. Tap a row for the skills that reveal it.</p>${byD}
+<h3>Write it on a resume</h3><div class="resume">Lead with the real role, keep the official title next to it:<code id="rline">${esc(line)}</code><button class="btn" id="copy">Copy line</button> <span id="copied" style="font-size:14px;color:var(--mute)"></span></div>`}
+function renderDList(){const subs=S.filter(sMatch);$("#cnt-d").textContent=`${subs.length} of ${S.length} domain tracks`;$("#dlist").innerHTML=subs.length?D.map(([did,dn])=>{const ss=subs.filter(s=>s.d===did);if(!ss.length)return"";return`<div class="dg"><div class="dh">${esc(dn)}<span>${ss.length}</span></div><ul class="list" style="border-top:0">${ss.map(s=>{const n=T.filter(t=>t.ds.includes(s.id)).length;return`<li><button class="row ${s.id===selS?"sel":""}" data-s="${s.id}"><span class="rn">${esc(s.n)}</span><span class="sub" style="grid-column:1/3">${n} generic titles can hide it</span></button></li>`}).join("")}</ul></div>`}).join(""):`<p class="empty">No domain track matches.</p>`}
+function renderDDet(){const s=SM[selS];if(!s){$("#ddet").innerHTML="";return}
+const lv=s.lad.map((fn,i)=>{const ts=T.filter(t=>t.ds.includes(s.id)&&i>=t.mn&&i<=t.mx).sort((a,b)=>(b.top.includes(s.id)-a.top.includes(s.id))||a.n.localeCompare(b.n));
+return`<div class="lvrow"><div class="lvl"><b>${esc(L[i][0])}</b><small>${esc(L[i][1])}</small></div><div><div class="fn">${esc(fn)}</div><div class="chips">${ts.map(t=>`<button class="chip ${t.top.includes(s.id)?"top":""}" data-t="${t.id}" title="${esc(coNames(t).join(", "))}">${esc(t.n)}</button>`).join("")||'<span class="sn">None listed</span>'}</div></div></div>`}).join("");
+$("#ddet").innerHTML=`<button class="back" data-back="d">← All domains</button><p class="aka" style="margin:0">${esc(DN[s.d])}</p><h2>${esc(s.n)}</h2>
+<h3>Skills that reveal this track on a profile</h3><div class="chips">${s.sig.map(g=>`<span class="chip sig">${esc(g)}</span>`).join("")}</div>
+<h3>Generic titles that can hide it, by seniority</h3><p style="margin:0;color:var(--mute);font-size:14px">Bold chips are where people in this track most often carry that title. Tap a chip to decode it.</p>${lv}`}
+function renderC(){const cs=C.filter(([n,r])=>!q||norm(n).includes(q)||r.some(x=>x[1].some(id=>norm(TM[id].n).includes(q))||norm(x[0]).includes(q)));$("#cnt-c").textContent=`${cs.length} of ${C.length} company ladders`;
+$("#clist").innerHTML=cs.length?cs.map(([n,r,src])=>`<div class="ccard"><h3>${esc(n)}</h3><div class="tw"><table><thead><tr><th>Grade</th><th>Generic title</th><th>Typical exp.</th></tr></thead><tbody>${r.map(x=>`<tr><td class="nw">${esc(x[0])}</td><td>${x[1].map(id=>`<button class="link" data-t="${id}">${esc(TM[id].n)}</button>`).join("<br>")}</td><td>${esc(x[2])}</td></tr>`).join("")}</tbody></table></div><div class="src">${esc(src)}</div></div>`).join(""):`<p class="empty">No company matches.</p>`}
+function renderHint(){const h=sigHits();$("#hint").innerHTML=h.length?`<span>“${esc(q)}” on a profile points to:</span>`+h.slice(0,8).map(s=>`<button class="chip" data-gs="${s.id}">${esc(s.n)}</button>`).join(""):""}
+function counts(){$("#n-t").textContent=T.length;$("#n-d").textContent=S.length;$("#n-c").textContent=C.length}
+function setView(v){view=v;for(const b of document.querySelectorAll(".tab"))b.setAttribute("aria-selected",String(b.dataset.v===v));for(const id of["titles","domains","companies"])$("#v-"+id).hidden=id!==v;draw()}
+function draw(){renderHint();if(view==="titles"){renderFams();renderTList();renderTDet()}else if(view==="domains"){renderDList();renderDDet()}else renderC()}
+function openT(id){selT=id;fam="";if(view!=="titles"){view="titles"}setView("titles");$("#sp-t").classList.add("open");const p=$("#tdet");if(window.innerWidth<900)p.scrollIntoView({block:"start"});else p.scrollTop=0}
+function openS(id){selS=id;setView("domains");$("#sp-d").classList.add("open");const p=$("#ddet");if(window.innerWidth<900)p.scrollIntoView({block:"start"});else p.scrollTop=0}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+if(b.classList.contains("tab")){setView(b.dataset.v);return}
+if(b.dataset.f!==undefined&&b.closest("#fams")){fam=b.dataset.f;renderFams();renderTList();return}
+if(b.dataset.t){openT(b.dataset.t);return}
+if(b.dataset.s){selS=b.dataset.s;renderDList();renderDDet();$("#sp-d").classList.add("open");if(window.innerWidth<900)$("#ddet").scrollIntoView({block:"start"});else $("#ddet").scrollTop=0;return}
+if(b.dataset.gs){openS(b.dataset.gs);return}
+if(b.dataset.back){$(b.dataset.back==="t"?"#sp-t":"#sp-d").classList.remove("open");window.scrollTo({top:0});return}
+if(b.id==="clr"){$("#q").value="";q="";draw();$("#q").focus();return}
+if(b.id==="copy"){const txt=$("#rline").textContent;const done=m=>{$("#copied").textContent=m};try{navigator.clipboard.writeText(txt).then(()=>done("Copied"),()=>done("Select the line and copy it"))}catch(err){done("Select the line and copy it")}return}
+});
+$("#q").addEventListener("input",e=>{q=norm(e.target.value.trim());if(view==="titles"&&q){const first=T.find(t=>tMatch(t));if(first&&!T.filter(tMatch).some(t=>t.id===selT))selT=first.id}if(view==="domains"&&q){const fs=S.find(sMatch);if(fs&&!S.filter(sMatch).some(s=>s.id===selS))selS=fs.id}draw()});
+counts();setView("titles");
+}
+</script>
+</body>
+</html>
